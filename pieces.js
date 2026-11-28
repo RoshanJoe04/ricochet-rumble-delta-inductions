@@ -5,7 +5,7 @@ const redSemiRicochet = '<div class="piece red semiricochet" id="redsemiricochet
 const blueTitan = '<div class="piece blue titan" id="bluetitan">Titan</div>';
 const blueCannon = '<div class="piece blue cannon" id="blueCannon">Cannon</div>';
 const blueRicochet = '<div class="piece blue ricochet" id="bluericochet" style="background-image: url(images/ricochet_blue_transparent.png); ">R</div>';
-const blueSemiRicochet = '<div class="piece blue semiricochet" id="bluesemiricochet" style="background-image: url(images/bullet.png); ">SR</div>';
+const blueSemiRicochet = '<div class="piece blue semiricochet" id="bluesemiricochet" style="background-image: url(images/semi_ricochet_blue.png); ">SR</div>';
 const pieceToHtml = {
     'redTitan': redTitan,
     'redCannon': redCannon,
