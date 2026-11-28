@@ -4,6 +4,7 @@ const infoDisplay = document.querySelector("#info-display");
 const width = 8;
 let selectedPiece = null;
 let isPaused = false;
+let gameId = 0;         // bumped on reset so in-flight bullets stop
 
 document.getElementById('RotateClockwise').addEventListener('click', rotateClockwise);
 document.getElementById('RotateAnticlockwise').addEventListener('click', rotateAnticlockwise);
@@ -58,9 +59,7 @@ function clickablepieces(e) {
 
   // If a player's piece is clicked (and not on a possible move)
   if (target.classList.contains(currentPlayer) && !target.classList.contains('possible-move')) {
-    if (target.id.includes('ricochet')) {
-      selectedPiece = target;
-    }
+    selectedPiece = target.id.includes('ricochet') ? target : null;
     clearPossibleMoves();
     startpositionid = Number(target.parentElement.getAttribute('square-id') || target.getAttribute('square-id'));
     // Determine move range based on piece type
@@ -107,6 +106,7 @@ function clearPossibleMoves() {
 }
 
 function movePiece(e) {
+  if (isPaused) return;
   const clickedSquare = e.target;
   if (clickedSquare.classList.contains('possible-move')) {
     const originSquare = document.querySelector(`[square-id="${startpositionid}"]`);
@@ -133,6 +133,7 @@ function shootBullet() {
   const cannon = document.querySelector(cannonSelector);
   let bulletpos = Number(cannon.parentElement.getAttribute('square-id'));
   const firingPlayer = currentPlayer;
+  const firedInGame = gameId;
   let direction = firingPlayer === 'red' ? 'down' : 'up';
 
   const bullet = document.createElement('div');
@@ -150,6 +151,11 @@ function shootBullet() {
   updateBulletRotation();
 
   function bulletMovement() {
+    // The board was reset while this bullet was in flight: drop it.
+    if (firedInGame !== gameId) {
+      bullet.remove();
+      return;
+    }
     if (direction === 'up') bulletpos -= width;
     else if (direction === 'down') bulletpos += width;
     else if (direction === 'right') bulletpos += 1;
@@ -233,18 +239,20 @@ function shootBullet() {
     } else {
       nextSquare.appendChild(bullet);
     }
-    setTimeout(bulletMovement, 100);
-
     if (nextSquare.querySelector(`.titan.${oppositePlayer}`)) {
       alert(`Game Over: ${firingPlayer} wins`);
       bullet.remove();
       resetGame();
+      return;  // stop: the game is over
     }
+
+    setTimeout(bulletMovement, 100);
   }
   bulletMovement();
 }
 
 function startTimer() {
+  clearInterval(timerInterval);  // never run two intervals at once
   timerInterval = setInterval(() => {
     if (currentPlayer === 'red') {
       redPlayerTime--;
@@ -259,8 +267,7 @@ function startTimer() {
         resetGame();
       }
     }
-    document.getElementById('red-timer').textContent = formatTime(redPlayerTime);
-    document.getElementById('blue-timer').textContent = formatTime(bluePlayerTime);
+    updateTimerDisplay();
   }, 1000);
 }
 
@@ -274,10 +281,23 @@ function stopTimer() {
   clearInterval(timerInterval);
 }
 
+function updateTimerDisplay() {
+  document.getElementById('red-timer').textContent = formatTime(redPlayerTime);
+  document.getElementById('blue-timer').textContent = formatTime(bluePlayerTime);
+}
+
 function resetGame() {
   currentPlayer = 'blue';
   redPlayerTime = 300;
   bluePlayerTime = 300;
+  gameId++;
+  selectedPiece = null;  // old pieces are replaced; selection is now stale
+  // Resetting while paused used to leave clicks disabled and the next Play
+  // press started a second timer interval (clock ran at 2x speed).
+  isPaused = false;
+  allsquares.forEach(square => {
+    square.addEventListener('click', clickablepieces);
+  });
   startPieces.forEach((startPiece, i) => {
     const square = document.querySelector(`[square-id="${i}"]`);
     if (square) {
@@ -285,11 +305,13 @@ function resetGame() {
     }
   });
   clearPossibleMoves();
+  updateTimerDisplay();
   stopTimer();
   startTimer();
 }
 
 function rotateClockwise() {
+  if (isPaused) return;
   if (selectedPiece && selectedPiece.id.includes('ricochet')) {
     let angle = Number(selectedPiece.getAttribute('angle'));
     angle += 90;
@@ -303,6 +325,7 @@ function rotateClockwise() {
 }
 
 function rotateAnticlockwise() {
+  if (isPaused) return;
   if (selectedPiece && selectedPiece.id.includes('ricochet')) {
     let angle = Number(selectedPiece.getAttribute('angle'));
     angle += 270;
@@ -319,6 +342,10 @@ function togglePlayPause() {
   isPaused = !isPaused;
   if (isPaused) {
     stopTimer();
+    // Highlighted squares keep their movePiece listeners; clear them so no
+    // move can be made while paused.
+    clearPossibleMoves();
+    selectedPiece = null;
     allsquares.forEach(square => {
       square.removeEventListener('click', clickablepieces);
     });
