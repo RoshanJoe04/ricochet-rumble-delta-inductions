@@ -94,6 +94,8 @@ body {
   background-image: url(images/bullet.png);
   background-size: cover;
   position: absolute;
+  z-index: 1;            /* drawn above the piece it passes over */
+  pointer-events: none;  /* clicks go to the square/piece underneath */
 }
   
 #timers {
